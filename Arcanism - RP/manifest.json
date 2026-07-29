@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "metadata": {
+    "authors": ["AstraTB"],
+    "product_type": "addon"
+  },
+  "header": {
+    "name": "pack.name",
+    "description": "pack.description",
+    "uuid": "07b38621-99df-4883-82c4-e4599b3b654d",
+    "pack_scope": "world",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 26, 0]
+  },
+  "capabilities": ["pbr"],
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "36fc8e47-6844-449d-b0b6-4aa33bc97f4b",
+      "version": [1, 0, 0]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "e2b1aaa6-3b55-4927-aaf4-a80cfcecdffa",
+      "version": [1, 0, 0]
+    }
+  ]
+}

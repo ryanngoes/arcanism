@@ -1,0 +1,59 @@
+{
+  "format_version": "1.26.10",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "arcanism:work_marker",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "component_groups": {
+      "arcanism:imediate_despawn": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+    //"minecraft:timer": {
+    //  "time": 30,
+    //  "looping": true,
+    //  "time_down_event": {
+    //    "event": "arcanism:imediate_despawn",
+    //    "target": "self"
+    //  }
+    //},
+      "minecraft:type_family": {
+        "family": ["inanimate", "work_marker"]
+      },
+      "minecraft:collision_box": {
+        "height": 0,
+        "width": 0
+      },
+      "minecraft:health": {
+        "value": 1
+      },
+      "minecraft:body_rotation_blocked": {},
+      "minecraft:movement": {
+        "value": 0,
+        "max": 0
+      },
+      "minecraft:damage_sensor": {
+        "triggers": {
+          "cause": "all",
+          "deals_damage": "no"
+        }
+      },
+      "minecraft:physics": {
+        "has_collision": false,
+        "has_gravity": false
+      },
+      "minecraft:fire_immune": {}
+    },
+    "events": {
+      "arcanism:imediate_despawn": {
+        "add": {
+          "component_groups": ["arcanism:imediate_despawn"]
+        }
+      }
+    }
+  }
+}

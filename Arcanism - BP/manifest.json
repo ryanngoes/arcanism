@@ -1,0 +1,43 @@
+{
+    "format_version": 2,
+    "metadata": {
+		"authors": [ "AstraTB" ],
+		"product_type": "addon"
+	},
+    "header": {
+        "name": "pack.name",
+        "description": "pack.description",
+        "uuid": "e2b1aaa6-3b55-4927-aaf4-a80cfcecdffa",
+        "pack_scope": "world",
+        "version": [1, 0, 0],
+        "min_engine_version": [1 , 26 , 0]
+    },
+    "modules": [
+        {
+            "type": "data",
+            "uuid": "21b2310d-253b-47c6-a0bf-6a7eff1dcb1a",
+            "version": [1, 0, 0]
+        },
+        {
+            "type": "script",
+            "language": "javascript",
+            "uuid": "a3a8800d-88c9-4f70-8a69-32440d9c5c4f",
+            "entry": "scripts/arcanism/brain.js",
+            "version": [1, 0, 0]
+        }
+    ],
+    "dependencies": [
+        {
+            "module_name": "@minecraft/server",
+            "version": "2.8.0"
+        },
+        {
+            "module_name": "@minecraft/server-ui",
+            "version": "2.1.0"
+        },
+        {
+            "uuid": "07b38621-99df-4883-82c4-e4599b3b654d",
+            "version": [ 1, 0, 0 ]
+        }
+    ]
+}

@@ -1,0 +1,508 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "arcanism:goblin_worker",
+      "spawn_category": "creature",
+      "is_spawnable": true,
+      "is_summonable": true,
+      "properties": {
+        "arcanism:has_name": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "arcanism:profession": {
+          "type": "enum",
+          "values": [
+            "none",
+            "operator",
+            "hauler",
+            "builder",
+            "miner",
+            "harvester"
+          ],
+          "default": "none",
+          "client_sync": true
+        },
+        "arcanism:state": {
+          "type": "enum",
+          "values": [
+            "idle",
+            "searching",
+            "moving",
+            "working",
+            "carrying",
+            "returning",
+            "resting",
+            "stuck"
+          ],
+          "default": "idle",
+          "client_sync": true
+        }
+      }
+    },
+
+    "component_groups": {
+      // "stop" e "walk" sao mutuamente exclusivos: minecraft:movement e um
+      // atributo, entao o valor precisa ser reaplicado por um grupo ao inves
+      // de depender do fallback para "components" ao remover o grupo.
+      "stop": {
+        "minecraft:behavior.look_at_player": {
+          "priority": 0,
+          "look_distance": 6.0,
+          "probability": 1
+        },
+        "minecraft:movement": {
+          "value": 0
+        }
+      },
+      "walk": {
+        "minecraft:movement": {
+          "value": 0.5
+        }
+      },
+      "idle": {
+        "minecraft:behavior.random_stroll": {
+          "priority": 11,
+          "interval": 60,
+          "speed_multiplier": 0.6
+        }
+      },
+      "moving": {
+        "minecraft:behavior.follow_mob": {
+          // para a ~3 blocos do marker: o move_to_block precisa ter distancia
+          // pra percorrer, senao ele comeca ja dentro do goal_radius e nunca
+          // registra o "reach".
+          "priority": 1,
+          "search_range": 32,
+          "stop_distance": 1,
+          "speed_multiplier": 0.6,
+          "filters": {
+            "all_of": [
+              {
+                "test": "is_family",
+                "subject": "other",
+                "value": "work_marker"
+              }
+            ]
+          }
+        },
+        //"minecraft:behavior.move_towards_target": {
+        //  "priority": 1,
+        //  "speed_multiplier": 0.6,
+        //  "within_radius": 16
+        //},
+        //"minecraft:behavior.nearest_attackable_target": {
+        //  "priority": 2,
+        //  "within_radius": 32,
+        //  "target_search_height": 32,
+        //  "reselect_targets": true,
+        //  "must_reach": false,
+        //  "must_see": false,
+        //  "entity_types": [
+        //    {
+        //      "filters": {
+        //        "all_of": [
+        //          {
+        //            "test": "is_family",
+        //            "subject": "other",
+        //            "value": "work_marker"
+        //          }
+        //        ]
+        //      },
+        //      "max_dist": 32
+        //    }
+        //  ]
+        //},
+        //"minecraft:attack": {
+        //  "damage": 0
+        //},
+        //"minecraft:behavior.melee_attack": {
+        //  "priority": 1,
+        //  "speed_multiplier": 0.6
+        //},
+        "minecraft:entity_sensor": {
+          "relative_range": false,
+          "subsensors": [
+            {
+              "event": "to_work",
+              // precisa ser >= stop_distance do follow_mob, senao o sensor
+              // nunca dispara (o goblin para antes de entrar no range).
+              "range": [3, 3],
+              "minimum_count": 1,
+              "event_filters": {
+                "test": "is_family",
+                "subject": "other",
+                "operator": "equals",
+                "value": "work_marker"
+              }
+            }
+          ]
+        }
+      },
+
+      // moving cubic area
+      "harvester_moving": {
+        "minecraft:behavior.move_to_block": {
+          "priority": 10,
+          "tick_interval": 1,
+          "start_chance": 0.5,
+          "search_range": 6,
+          "search_height": 4,
+          "goal_radius": 1.0,
+          "stay_duration": 20.0,
+          "target_selection_method": "nearest",
+          "target_offset": [0, 0.25, 0],
+          "target_block_filters": [
+            {
+              "test": "target_distance",
+              "subject": "block",
+              "operator": "<=",
+              "value": 4
+            },
+            {
+              "test": "int_property",
+              "domain": "",
+              "subject": "block",
+              "operator": "==",
+              "value": 7
+            }
+          ],
+          "target_blocks": ["minecraft:wheat"],
+          "on_stay_completed": [
+            {
+              "event": "miner_worked",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    },
+
+    "components": {
+      "minecraft:inventory": {
+        "additional_slots_per_strength": 0,
+        "can_be_siphoned_from": false,
+        "container_type": "hopper",
+        "inventory_size": 5,
+        "private": false,
+        "restrict_to_owner": false
+      },
+      "minecraft:timer": {
+        "time": 5,
+        "looping": true,
+        "time_down_event": {
+          "event": "goblin_timer_1",
+          "target": "self"
+        }
+      },
+      "minecraft:behavior.timer_flag_1": {
+        "priority": 0,
+        "cooldown_range": { "min": 0.0, "max": 0.0 },
+        "duration_range": { "min": 0.0, "max": 0.0 },
+        "on_end": {
+          "event": "goblin_timer_2",
+          "target": "self"
+        }
+      },
+      "minecraft:interact": {
+        "interactions": [
+          {
+            "on_interact": {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "player"
+                  },
+                  {
+                    "any_of": [
+                      {
+                        "test": "has_equipment",
+                        "domain": "hand",
+                        "subject": "other",
+                        "value": "minecraft:diamond_pickaxe"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "event": "transform_to_miner"
+            },
+            "use_item": true,
+            "interact_text": "arcanism:transform_to_miner.text"
+          },
+          {
+            "on_interact": {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "player"
+                  },
+                  {
+                    "any_of": [
+                      {
+                        "test": "has_equipment",
+                        "domain": "hand",
+                        "subject": "other",
+                        "value": "minecraft:diamond_hoe"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "event": "transform_to_harvester"
+            },
+            "use_item": true,
+            "interact_text": "arcanism:transform_to_harvester.text"
+          },
+          {
+            "on_interact": {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "player"
+                  },
+                  {
+                    "test": "is_sneaking",
+                    "subject": "other",
+                    "value": true
+                  }
+                ]
+              },
+              "event": "open_ui"
+            },
+            "interact_text": "arcanism:open_ui.text"
+          }
+        ]
+      },
+      "minecraft:is_hidden_when_invisible": {},
+      "minecraft:leashable": {},
+      "minecraft:balloonable": {
+        "mass": 0.5
+      },
+      "minecraft:type_family": {
+        "family": ["goblin"]
+      },
+      "minecraft:collision_box": {
+        "width": 1,
+        "height": 1.9
+      },
+      "minecraft:conditional_bandwidth_optimization": {},
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "fall",
+            "deals_damage": "no"
+          },
+          {
+            "on_damage": {
+              "filters": {
+                "test": "is_block",
+                "subject": "block",
+                "value": "minecraft:sweet_berry_bush"
+              }
+            },
+            "deals_damage": "no"
+          }
+        ]
+      },
+      "minecraft:hurt_on_condition": {
+        "damage_conditions": [
+          {
+            "filters": {
+              "test": "in_lava",
+              "subject": "self"
+            },
+            "cause": "lava",
+            "damage_per_tick": 4
+          }
+        ]
+      },
+      "minecraft:movement": {
+        "value": 0.5
+      },
+      "minecraft:navigation.walk": {
+        "is_amphibious": true,
+        "can_path_over_water": true,
+        "can_pass_doors": true,
+        "can_open_doors": true,
+        "can_walk": true,
+        "avoid_water": true
+      },
+      "minecraft:annotation.open_door": {},
+      "minecraft:movement.basic": {},
+      "minecraft:jump.static": {},
+      "minecraft:can_climb": {},
+      "minecraft:behavior.float": {
+        "priority": 3
+      },
+      "minecraft:behavior.look_at_entity": {
+        "priority": 4,
+        "look_distance": 12.0,
+        "probability": 1,
+        "filters": {
+          "test": "is_family",
+          "subject": "other",
+          "value": "work_marker"
+        }
+      },
+      "minecraft:behavior.look_at_player": {
+        "priority": 12,
+        "look_distance": 6.0,
+        "probability": 0.02
+      },
+      "minecraft:health": {
+        "value": 10,
+        "max": 10
+      },
+      "minecraft:nameable": {},
+      "minecraft:physics": {},
+      "minecraft:pushable_by_entity": {
+        "presets": [
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "is_family",
+                  "subject": "other",
+                  "value": "work_marker"
+                }
+              ]
+            },
+            "push_mode": "none"
+          }
+        ]
+      }
+    },
+    "events": {
+      "minecraft:entity_spawned": {
+        "add": {
+          "component_groups": ["idle", "walk"]
+        }
+      },
+
+      "goblin_timer_1": {},
+      "goblin_timer_2": {},
+
+      // disparado pelo script quando a tarefa termina ou o bloco reservado
+      // deixa de ser valido: devolve o goblin pro ciclo de busca.
+      "search_again": {
+        "add": {
+          "component_groups": ["moving"]
+        },
+        "set_property": {
+          "arcanism:state": "searching"
+        }
+      },
+
+      "stop_work": {
+        "remove": {
+          "component_groups": ["walk"]
+        },
+        "add": {
+          "component_groups": ["stop"]
+        }
+      },
+      "continue_work": {
+        "remove": {
+          "component_groups": ["stop"]
+        },
+        "add": {
+          "component_groups": ["walk"]
+        }
+      },
+
+      // escolhe em qual profissão vai trabalhar
+      "to_work": {
+        "sequence": [
+          {
+            "remove": {
+              "component_groups": ["moving"]
+            },
+            "set_property": {
+              "arcanism:state": "working"
+            }
+          },
+          {
+            "filters": [
+              {
+                "test": "enum_property",
+                "domain": "arcanism:profession",
+                "subject": "self",
+                "value": "miner",
+                "operator": "=="
+              }
+            ],
+            "queue_command": {
+              "command": ["say Achou Entidade: Minerando"]
+            }
+          },
+          {
+            "filters": [
+              {
+                "test": "enum_property",
+                "domain": "arcanism:profession",
+                "subject": "self",
+                "value": "harvester",
+                "operator": "=="
+              }
+            ],
+            "queue_command": {
+              "command": ["say Achou Entidade: Plantando"]
+            }
+          }
+        ]
+      },
+
+      // transforms
+      "transform_to_miner": {
+        "remove": {
+          "component_groups": ["idle"]
+        },
+        "add": {
+          "component_groups": ["moving"]
+        },
+        "set_property": {
+          "arcanism:profession": "miner",
+          "arcanism:state": "searching"
+        }
+      },
+      "transform_to_harvester": {
+        "remove": {
+          "component_groups": ["idle"]
+        },
+        "add": {
+          "component_groups": ["moving"]
+        },
+        "set_property": {
+          "arcanism:profession": "harvester",
+          "arcanism:state": "searching"
+        }
+      },
+
+      "teste1": {
+        "queue_command": {
+          "command": ["say 1"]
+        }
+      },
+      "teste2": {
+        "queue_command": {
+          "command": ["say 2"]
+        }
+      },
+
+      "miner_worked": {
+        "queue_command": {
+          "command": ["say Achou"]
+        }
+      }
+    }
+  }
+}
